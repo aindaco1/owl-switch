@@ -119,6 +119,7 @@ private slots:
     void onIpcReadyRead();
 
 private:
+    void resetFileState();
     void sendCommand(const QJsonArray &args);
     void sendNamedCommand(const QJsonObject &command);
     void sendPlaylistCommand(const QJsonArray &args);

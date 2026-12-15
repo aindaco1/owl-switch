@@ -371,15 +371,12 @@ void MpvController::loadAndPlayWithOptions(const QString &url, const QVariantMap
     m_ipc->abort();
     QFile::remove(m_socketPath);
     removeHttpHeaderConfig();
-    m_position    = 0;
-    m_duration    = 0;
+    resetFileState();
     m_playlistPos = -1;
     if (!m_currentPath.isEmpty()) {
         m_currentPath.clear();
         emit currentPathChanged({});
     }
-    m_lastEndFileReason.clear();
-    m_lastEndFileError.clear();
     m_pendingStartClear = false;
     m_paused = false;
     m_pendingPlaylistCommands.clear();
@@ -852,6 +849,13 @@ void MpvController::replacePlaylistItem(int index, const QString &url) {
     sendPlaylistCommand({"playlist-remove", index + 1});
 }
 
+void MpvController::resetFileState() {
+    m_position = 0;
+    m_duration = 0;
+    m_lastEndFileReason.clear();
+    m_lastEndFileError.clear();
+}
+
 bool MpvController::replaceCurrentMedia(const QString &url) {
     const QString value = url.trimmed();
     if (value.isEmpty() || !m_process ||
@@ -859,10 +863,7 @@ bool MpvController::replaceCurrentMedia(const QString &url) {
         return false;
     }
     clearTrackOverlay();
-    m_position = 0;
-    m_duration = 0;
-    m_lastEndFileReason.clear();
-    m_lastEndFileError.clear();
+    resetFileState();
     sendPlaylistCommand({"loadfile", value, "replace"});
     return true;
 }
@@ -920,6 +921,13 @@ void MpvController::onIpcReadyRead() {
                 emit subtitleCycleRequested();
             else if (!args.isEmpty() && args.at(0).toString() == QStringLiteral("cycle-audio"))
                 emit audioCycleRequested();
+            continue;
+        }
+
+        if (event == QStringLiteral("start-file")) {
+            // mpv may fail before the new file supplies any samples. A playlist
+            // edit can change playlist-pos without starting a different file.
+            resetFileState();
             continue;
         }
 

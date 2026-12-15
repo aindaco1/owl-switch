@@ -15,9 +15,12 @@ FocusScope {
                                 ? navParams.muteMainAudio === true
                                 : soundtrackPaths.length > 0
 
-    property int currentIndex: Math.min(Math.max(0, startIndex), Math.max(0, entries.length - 1))
+    property int observedIndex: -1
+    readonly property int currentIndex: observedIndex >= 0 ? observedIndex
+        : Math.min(Math.max(0, startIndex), Math.max(0, entries.length - 1))
     property int lastPositionMs: 0
     property int lastDurationMs: 0
+    property int finalizedIndex: -1
     property bool stopping: false
     property bool playbackStarted: false
     property bool waitingForSoundtrack: false
@@ -130,6 +133,25 @@ FocusScope {
         mpvController.stop()
     }
 
+    function observeEntry(index) {
+        if (index < 0 || index >= entries.length) return
+        if (index !== currentIndex) {
+            finalizedIndex = -1
+            mainItemLoaded = false
+            mpvController.clearTrackOverlay()
+            lastPositionMs = 0
+            lastDurationMs = 0
+        }
+        observedIndex = index
+    }
+
+    function failItem(index, error) {
+        if (finalizedIndex === index) return
+        finalizedIndex = index
+        localFilesBackend.failQueueEntry("media", entries[index].entryId,
+                                         error || "mpv could not play this local file")
+    }
+
     function saveCurrentPosition(reason) {
         var entry = currentEntry()
         if (!entry)
@@ -189,50 +211,49 @@ FocusScope {
                 lastDurationMs = duration
         }
         function onPlaylistPosChanged(position) {
-            if (position >= 0 && position < entries.length && position !== currentIndex) {
-                currentIndex = position
-                mainItemLoaded = false
-                mpvController.clearTrackOverlay()
-                lastPositionMs = 0
-                lastDurationMs = 0
-            }
+            playerRoot.observeEntry(position)
         }
         function onPlaybackItemLoaded(playlistIndex) {
             if (!playerRoot.playbackStarted || playerRoot.stopping) return
-            if (playlistIndex >= 0 && playlistIndex < entries.length)
-                currentIndex = playlistIndex
+            playerRoot.observeEntry(playlistIndex)
+            playerRoot.finalizedIndex = -1
             // mpv can load the initial file before delivering its first playlist position.
             playerRoot.queueEntryLoaded(playerRoot.currentEntry().entryId)
-            mainItemLoaded = true
-            applyTracks(currentIndex)
-            moduleRoot.showSoundtrackOverlay(currentEntryPath(),
+            playerRoot.mainItemLoaded = true
+            playerRoot.applyTracks(playerRoot.currentIndex)
+            moduleRoot.showSoundtrackOverlay(playerRoot.currentEntryPath(),
                                              localFilesBackend.currentSoundtrack())
         }
         function onPlaybackItemEnded(playlistIndex, reason, error) {
-            mainItemLoaded = false
+            playerRoot.mainItemLoaded = false
             mpvController.clearTrackOverlay()
-            if (playlistIndex < 0 || playlistIndex >= entries.length || stopping)
+            if (playlistIndex < 0 || playlistIndex >= playerRoot.entries.length || playerRoot.stopping)
                 return
-            var entry = entries[playlistIndex]
+            var entry = playerRoot.entries[playlistIndex]
             if (reason === "eof") {
                 // A short first file may have loaded before the IPC connection was ready.
+                playerRoot.finalizedIndex = playlistIndex
                 playerRoot.queueEntryLoaded(entry.entryId)
                 localFilesBackend.clearPosition(entry.filePath || "")
             } else if (reason !== "redirect" && reason !== "stop" && reason !== "quit") {
-                localFilesBackend.failQueueEntry("media", entry.entryId || "",
-                    error || "mpv could not play this local file")
+                playerRoot.failItem(playlistIndex, error)
             }
         }
         function onPlaybackEnded(finalPositionMs, finalDurationMs, reason) {
-            mainItemLoaded = false
+            playerRoot.mainItemLoaded = false
             mpvController.clearTrackOverlay()
-            if (finalPositionMs > 0)
-                lastPositionMs = finalPositionMs
-            if (finalDurationMs > 0)
-                lastDurationMs = finalDurationMs
-            saveCurrentPosition(reason)
+            if (reason === "failed") {
+                // Process exit can race the last end-file error. Only mark a
+                // file mpv actually selected, never a failed helper launch.
+                if (!playerRoot.stopping && playerRoot.observedIndex >= 0)
+                    playerRoot.failItem(playerRoot.observedIndex, "")
+            } else if (playerRoot.finalizedIndex !== playerRoot.currentIndex) {
+                playerRoot.lastPositionMs = finalPositionMs
+                playerRoot.lastDurationMs = finalDurationMs
+                playerRoot.saveCurrentPosition(reason)
+            }
             localFilesBackend.stopAudio()
-            goBack()
+            playerRoot.goBack()
         }
     }
 

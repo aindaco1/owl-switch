@@ -120,9 +120,10 @@ FocusScope {
             if (ms > 0) playerRoot.lastKnownDurationMs = ms
         }
         function onPlaylistPosChanged(pos) {
-            if (pos >= 0) {
+            if (pos >= 0 && pos !== playerRoot.lastKnownPlaylistPos) {
                 playerRoot.lastKnownPlaylistPos = pos
                 playerRoot.lastKnownPositionMs  = 0
+                playerRoot.lastKnownDurationMs  = 0
                 playerRoot.mainItemLoaded = false
                 playerRoot.overlayShownForItem = false
                 mpvController.clearTrackOverlay()
@@ -158,9 +159,10 @@ FocusScope {
             var plPos = lastKnownPlaylistPos
 
             if (isPlaylist(filePath)) {
-                // Always save playlist state — skip completion detection
-                if (pos > 0 || plPos >= 0)
-                    localFilesBackend.savePosition(filePath, pos, plPos)
+                // A playlist index can arrive before decoding succeeds. Only
+                // replace the bookmark with a sample from the final file.
+                if (finalPositionMs > 0)
+                    localFilesBackend.savePosition(playerRoot.filePath, finalPositionMs, plPos)
             } else {
                 // Single file: clear if near completion, save otherwise
                 if (dur > 0 && pos >= dur * 0.95)
