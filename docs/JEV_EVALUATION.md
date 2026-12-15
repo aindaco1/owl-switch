@@ -150,8 +150,8 @@ from these local results.
 ## Deployment and local retention
 
 This integration is delivered through [PR #32](https://github.com/aindaco1/owl-switch/pull/32)
-to `main`, with no app release. The CI workflow checks both the stable macOS
-toolchain and Xcode 27, including the existing packaged native-display suite.
+to `main`, with no app release. CI uses the [release toolchain](BUILDING.md#github-actions) and runs the
+packaged native-display suite.
 CI uses explicit offline Jev mode; the live results above remain a separate gate.
 
 Keep the current `build/` tree, its pinned helper runtime, the small reference

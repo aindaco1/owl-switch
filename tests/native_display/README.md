@@ -90,15 +90,15 @@ The probe requests `AXFrontmost` only in its explicit `activate` command and rep
 
 The independent sentinel completes AppKit launch and processes native events, so AX activation requests are serviced before focus assertions. macOS 27 acceptance exercises the accessory video-helper policy for both same-screen and separate-screen playback.
 
-### Published signed app on macOS 27
+### Published signed app on macOS 26 and 27
 
-After publication, dispatch **Verify distributed app on macOS 27** with the release
-tag. It checks out that tag's test contract, downloads the public DMG, verifies its
+After publication, dispatch **Verify distributed macOS app** with the release tag.
+Use `xcode-27` for the current system and `macos-26` for the minimum supported
+system. It checks out that tag's test contract, downloads the public DMG, verifies its
 checksum, notarization, developer identity, version and layout, then runs the full
 native suite against the mounted signed app. It neither rebuilds nor re-signs the
 app. The retained evidence identifies the public assets and tested executable hash.
-This is a separate acceptance run from source CI and from the stable release host;
-it does not replace physical monitor/wake or prior-version updater testing.
+Keep physical monitor and wake checks and prior-version updater testing separate.
 
 ### Shared fixture migration (local review)
 

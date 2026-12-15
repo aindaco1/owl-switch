@@ -1,9 +1,5 @@
-# The hosted Xcode 27 label is newer than actionlint's runner catalog.
-# This lane provides compiler/SDK evidence; physical macOS 27 acceptance is separate.
+# Some actionlint versions predate GitHub's Xcode 27 runner label.
 paths:
-  .github/workflows/ci.yml:
-    ignore:
-      - 'label "xcode-27" is unknown'
-  .github/workflows/verify-distributed-macos.yml:
+  .github/workflows/*.yml:
     ignore:
       - 'label "xcode-27" is unknown'

@@ -5,7 +5,7 @@ OwlSwitch is distributed as `OwlSwitch.app` inside a macOS Apple Silicon DMG nam
 ## Requirements
 
 - Apple Silicon Mac.
-- macOS current enough to run the Qt 6 app bundle.
+- macOS 26.0 or later.
 - Network access to your Jellyfin server for Jellyfin playback, to YouTube for Karaoke/Retro playback and imported Local soundtracks, and to iNaturalist for fresh Nature observations. Nature sound also needs Earth Garden’s catalog and Freesound’s preview CDN. Nature can reuse saved metadata while offline, but images and audio are not downloaded for offline use.
 
 The packaged app bundles `mpv`, `ffmpeg`, `ffprobe`, the pinned official yt-dlp onedir runtime, pinned Deno, and required non-system dynamic libraries. End users do not need to install Homebrew, Python, mpv, FFmpeg, yt-dlp, or a JavaScript runtime.

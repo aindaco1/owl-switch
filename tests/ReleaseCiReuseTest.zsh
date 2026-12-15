@@ -13,6 +13,10 @@ restore_script="$source_root/scripts/restore_ci_app.sh"
 helper_verifier="$source_root/scripts/macos_verify_bundled_helpers.sh"
 
 for required_fragment in \
+    'runs-on: xcode-27' \
+    'scripts/macos_ci_toolchain.py' \
+    'HOMEBREW_FAKE_MACOS: ${{ env.OWL_MACOS_TARGET }}' \
+    '-DCMAKE_OSX_DEPLOYMENT_TARGET="$OWL_MACOS_TARGET"' \
     'branches: [main]' \
     'Package exact-commit unsigned app for release' \
     'actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8' \
@@ -27,6 +31,8 @@ for required_fragment in \
 done
 
 for required_fragment in \
+    'runs-on: xcode-27' \
+    'scripts/macos_ci_toolchain.py' \
     'actions: read' \
     'Restore exact successful CI app' \
     'DMG="owl-switch-${{ env.RELEASE_TAG }}-macOS-arm64.dmg"' \
@@ -66,6 +72,8 @@ for forbidden_fragment in \
 done
 
 for required_fragment in \
+    '.xcodeVersion == $xcodeVersion' \
+    'macos_verify_bundle.zsh' \
     '--workflow CI' \
     '--commit "$commit" --branch main --event push --status success' \
     '--signer-workflow "github.com/$repository/.github/workflows/ci.yml"' \

@@ -430,6 +430,11 @@ if(BUILD_TESTING)
     )
 
     add_test(
+        NAME macos_toolchain
+        COMMAND /usr/bin/python3 -B "${CMAKE_SOURCE_DIR}/tests/MacosToolchainTest.py"
+    )
+
+    add_test(
         NAME macos_framework_links
         COMMAND /usr/bin/python3 "${CMAKE_SOURCE_DIR}/tests/MacosFrameworkLinksTest.py"
     )
