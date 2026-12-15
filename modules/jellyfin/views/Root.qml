@@ -31,6 +31,10 @@ FocusScope {
         if (navStack.length === 0) return
         var top = navStack[navStack.length - 1]
         top.params = Object.assign({}, top.params, { item: item })
+        // Back visits the updated detail first, then its original episode list.
+        var origin = navStack[navStack.length - 2]
+        if (origin && origin.params.itemType === "Episode")
+            origin.listState.episodeId = item.id
     }
 
     function navigateBack() {

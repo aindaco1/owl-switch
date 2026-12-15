@@ -86,6 +86,7 @@ if [[ ! -f "$metadata" || -L "$metadata" ]] || ! jq -e \
     --arg commit "$commit" \
     --argjson runID "$ci_run_id" \
     --argjson runAttempt "$ci_run_attempt" \
+    --arg xcodeVersion "${OWL_BUILD_XCODE:?missing CI toolchain}" \
     --arg sourceTree "$source_tree" '
       (keys | sort) == [
         "appEntryCount", "appTreeSHA256", "appUncompressedBytes",
@@ -97,9 +98,9 @@ if [[ ! -f "$metadata" || -L "$metadata" ]] || ! jq -e \
       .repository == $repository and .commit == $commit and
       .workflow == ".github/workflows/ci.yml" and
       .runID == $runID and .runAttempt == $runAttempt and
-      .runner == "github-hosted" and .xcodeVersion == "Xcode 26.3" and
+      .runner == "github-hosted" and .xcodeVersion == $xcodeVersion and
       .sourceTree == $sourceTree and
-      (.macOSVersion | type == "string" and test("^26\\.")) and
+      (.macOSVersion | type == "string" and test("^27\\.")) and
       (.cmakeVersion | type == "string" and test("^cmake version [0-9]+\\.")) and
       (.qtVersion | type == "string" and test("^6\\.")) and
       ([.packagingContractSHA256, .appTreeSHA256]
@@ -120,6 +121,7 @@ packaging_contract_sha256="$({
         cmake/OwlSwitchInfo.plist.in \
         platform-desktop.json \
         scripts/ci_app_artifact.py \
+        scripts/macos_ci_toolchain.py \
         scripts/macos_bundle_tool_deps.zsh \
         scripts/macos_normalize_framework_links.py \
         scripts/macos_prepare_release_bundle.zsh \
@@ -138,6 +140,7 @@ if [[ "$packaging_contract_sha256" != "$(jq -r .packagingContractSHA256 "$metada
     exit 1
 fi
 
+: "${OWL_MACOS_TARGET:?missing CI deployment target}"
 "$repo_root/scripts/macos_verify_bundle.zsh" "$app"
 info_plist="$app/Contents/Info.plist"
 executable_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$info_plist")"

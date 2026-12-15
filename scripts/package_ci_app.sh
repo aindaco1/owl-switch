@@ -37,6 +37,7 @@ if [[ -z "${QT_ROOT_DIR:-}" || ! -x "$QT_ROOT_DIR/bin/qtpaths" ]]; then
     exit 1
 fi
 
+: "${OWL_MACOS_TARGET:?missing CI deployment target}"
 "$repo_root/scripts/macos_verify_bundle.zsh" "$app"
 
 work_root="$(mktemp -d "${TMPDIR:-/tmp}/owl-switch-ci-app-package.XXXXXX")"
@@ -62,6 +63,7 @@ packaging_contract_sha256="$({
         cmake/OwlSwitchInfo.plist.in \
         platform-desktop.json \
         scripts/ci_app_artifact.py \
+        scripts/macos_ci_toolchain.py \
         scripts/macos_bundle_tool_deps.zsh \
         scripts/macos_normalize_framework_links.py \
         scripts/macos_prepare_release_bundle.zsh \

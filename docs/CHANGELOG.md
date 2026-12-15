@@ -2,6 +2,12 @@
 
 All notable OwlSwitch changes are documented here. Releases through 1.6.3 used the former project name; 1.6.4 introduced the renamed bundle while retaining compatibility aliases and trusted identifiers.
 
+## [1.8.1] - 2026-12-15
+
+- Local keeps your saved position when the next video in a queue or playlist fails to load. Failed queue entries remain available for retry.
+- Jellyfin skips each intro or credit segment once during automatic skipping. Rewinding lets you watch it. The Skip button returns after a playback retry and disappears when the segment ends.
+- After Jellyfin autoplays the next episode, going back to the episode list selects it when it matches your filter and belongs to the same season.
+
 ## [1.8.0] - 2026-11-24
 
 - Settings → Jellyfin → Watched Indicators marks completed movies, episodes, seasons, and series. Seasons and series show the remaining episode count when Jellyfin supplies it. The setting defaults to off.

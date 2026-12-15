@@ -179,13 +179,29 @@ The intended workflow is a macOS Apple Silicon build:
 
 | Job | Runner | Output |
 |---|---|---|
-| `build-macos-arm64` | `macos-26` (arm64) | Notarized app artifact |
-| `package-macos-arm64` | `macos-26` (arm64) | `owl-switch-<tag>-macOS-arm64.dmg` |
+| `build-macos-arm64` | `xcode-27` (arm64) | Notarized app artifact |
+| `package-macos-arm64` | `xcode-27` (arm64) | `owl-switch-<tag>-macOS-arm64.dmg` |
 
-The exact-commit `main` CI job pins Xcode 26.3 and Homebrew's formula snapshot
-(`2086a7fd79c2936dbee4a0c8bfc8484220d0a1ae`, October 19, 2026), installs Qt and
-the media helpers without consulting Homebrew's live API, configures CMake for `arm64`,
-downloads and verifies pinned yt-dlp/Deno, builds and tests, embeds all helpers,
+CI and both release jobs use the newest stable Xcode 27 installed on
+GitHub's `xcode-27` image. [The toolchain selector](../scripts/macos_ci_toolchain.py)
+uses numeric version order, excludes pre-release builds and sets
+`DEVELOPER_DIR` for that job. The artifact records the exact compiler version.
+Restore requires the same version and a GitHub-hosted macOS 27 build. If the
+image changes between jobs, rerun CI for the exact commit before retrying
+the release.
+
+The supported minimum is macOS 26.0 on Apple Silicon. CI passes that target
+to CMake, which also writes it to `LSMinimumSystemVersion`. The Homebrew step
+uses `HOMEBREW_FAKE_MACOS` only to select Tahoe bottles from the pinned formula
+snapshot (`2086a7fd79c2936dbee4a0c8bfc8484220d0a1ae`, October 19, 2026).
+It refreshes preinstalled runtime dependencies on the disposable runner.
+Setting the CMake target alone leaves newer prebuilt libraries unchanged.
+The bundle check rejects missing arm64 version records and any helper,
+framework or library requiring a newer system. Local development can still
+use the installed host libraries. For a distribution check, set
+`OWL_MACOS_TARGET=26.0` when running `scripts/macos_verify_bundle.zsh`.
+
+The exact-commit `main` job builds and tests for arm64, embeds the helpers,
 runs `macdeployqt` without its temporary ad-hoc signing, prunes unused QML
 plugins, and verifies the bundle. CI ad-hoc signs the prepared app and runs the
 native display regression suite. It records a complete file, mode,
@@ -207,7 +223,7 @@ platforms during 1.7.3 preparation. Update this snapshot deliberately and requir
 the complete native display gate before accepting a new media dependency set.
 
 The notarized app crosses jobs only as a `ditto` ZIP so signatures,
-entitlements, and the stapled ticket survive intact. A fresh macOS 26 job
+entitlements, and the stapled ticket survive intact. A fresh macOS 27 job
 verifies that sealed app, stages exactly the app plus an `/Applications`
 shortcut, validates that layout with `scripts/macos_dmg_contract.zsh`, downloads
 checksum-pinned `rcodesign` 0.29.0, creates and Developer-ID signs the DMG,

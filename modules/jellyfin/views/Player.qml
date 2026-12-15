@@ -34,10 +34,9 @@ FocusScope {
     property int lastKnownPositionMs: 0
     property int lastKnownDurationMs: 0
     property var segments: []
-    property var activeSegment: null
-    property bool skipPromptShown: false
-    property bool introSkipped: false
-    property bool outroSkipped: false
+    property string activeSegmentKey: ""
+    property int skipTargetMs: 0
+    property var skippedSegments: ({})
     property string introSkipSetting: "Off"
     property string outroSkipSetting: "Off"
 
@@ -111,6 +110,27 @@ FocusScope {
         return null
     }
 
+    function updateSegment(ms) {
+        var segment = findActiveSegment(ms)
+        // A retry can return the same markers in a different order.
+        var key = segment ? [segment.type, segment.startMs, segment.endMs].join("/") : ""
+        if (key === activeSegmentKey) return
+        activeSegmentKey = key
+
+        var mode = !segment ? "Off" : segment.type === "Intro" ? introSkipSetting : outroSkipSetting
+        if (mode === "Button") {
+            if (!skipTargetMs) mpvController.showOsdSkipPrompt()
+            skipTargetMs = segment.endMs
+        } else if (skipTargetMs) {
+            skipTargetMs = 0
+            mpvController.clearOsdPrompt()
+        }
+        if (mode === "Auto" && !skippedSegments[key]) {
+            skippedSegments[key] = true
+            mpvController.seekTo(segment.endMs)
+        }
+    }
+
     function applyTrackPreferences() {
         audioIdx = JellyfinMedia.preferredAudioIndex(
             audioStreams, jellyfinBackend.get_last_audio_language())
@@ -134,10 +154,7 @@ FocusScope {
         lastKnownPositionMs = 0
         lastKnownDurationMs = 0
         segments = []
-        activeSegment = null
-        skipPromptShown = false
-        introSkipped = false
-        outroSkipped = false
+        skippedSegments = ({})
         updateBackItem(next)
         requestPlayback(viewOffset, false)
     }
@@ -197,36 +214,17 @@ FocusScope {
         target: mpvController
         function onPositionChanged(ms) {
             if (ms > 0) lastKnownPositionMs = ms
-            if (segments.length > 0) {
-                var segment = findActiveSegment(ms)
-                if (segment && segment !== activeSegment) {
-                    activeSegment = segment
-                    var setting = segment.type === "Intro" ? introSkipSetting : outroSkipSetting
-                    if (setting === "Auto") {
-                        if (segment.type === "Intro" && !introSkipped) introSkipped = true
-                        else if (segment.type === "Outro" && !outroSkipped) outroSkipped = true
-                        else return
-                        mpvController.seekTo(segment.endMs)
-                    } else if (setting === "Button" && !skipPromptShown) {
-                        skipPromptShown = true
-                        mpvController.showOsdSkipPrompt()
-                    }
-                } else if (!segment && activeSegment) {
-                    activeSegment = null
-                    skipPromptShown = false
-                    mpvController.clearOsdPrompt()
-                }
-            }
+            if (playerRoot.segments.length || playerRoot.activeSegmentKey) playerRoot.updateSegment(ms)
         }
         function onDurationChanged(ms) {
             if (ms > 0) lastKnownDurationMs = ms
         }
         function onSkipRequested() {
-            if (!activeSegment) return
-            if (activeSegment.type === "Intro") introSkipped = true
-            else outroSkipped = true
-            mpvController.seekTo(activeSegment.endMs)
+            if (!playerRoot.skipTargetMs) return
+            var endMs = playerRoot.skipTargetMs
+            playerRoot.skipTargetMs = 0
             mpvController.clearOsdPrompt()
+            mpvController.seekTo(endMs)
         }
         function onSubtitleCycleRequested() {
             if (!isTranscoding || subtitleStreams.length <= 1 || pendingTrackSwitch !== "") return
@@ -241,6 +239,9 @@ FocusScope {
             mpvController.stop()
         }
         function onPlaybackEnded(finalPositionMs, finalDurationMs, reason) {
+            // The OSD belongs to this mpv process. Automatic skips belong to the item.
+            playerRoot.activeSegmentKey = ""
+            playerRoot.skipTargetMs = 0
             if (pendingTrackSwitch !== "") {
                 var switchType = pendingTrackSwitch
                 pendingTrackSwitch = ""

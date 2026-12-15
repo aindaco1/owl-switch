@@ -26,6 +26,7 @@ the guides above describe the maintained implementation.
 
 | Record | Scope |
 |---|---|
+| [Upstream review, December 2026](plans/upstream-review-2026-12-15.md) | Local resume and Jellyfin playback fixes for 1.8.1. |
 | [Separate-screen video and focus](plans/video-fullscreen-focus-plan.md) | Window/focus implementation and regression evidence. |
 | [Nature audio, 1.6.6](plans/nature-earth-garden-release-plan.md) | Release decisions and recorded acceptance. |
 | [Upstream review, 1.6.5](plans/upstream-sync-1.6.5.md) | Selective upstream integration and deferred work. |

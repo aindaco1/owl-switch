@@ -30,6 +30,7 @@ FocusScope {
         return value === true || value === "ON"
     }
     property int pendingRestoreIndex: navListState.currentIndex ?? -1
+    property string pendingEpisodeId: navListState.episodeId || ""
     property bool isLoading: false
     property bool isLoadingMore: false
     property string errorMessage: ""
@@ -54,6 +55,14 @@ FocusScope {
 
         if (items.length > 0) {
             var nextIndex = preferredIndex !== undefined ? preferredIndex : itemList.currentIndex
+            if (pendingEpisodeId) {
+                var found = items.findIndex(item => item.id === pendingEpisodeId)
+                if (found >= 0) {
+                    nextIndex = found
+                    pendingEpisodeId = ""
+                    pendingRestoreIndex = -1
+                }
+            }
             if (nextIndex < 0) nextIndex = 0
             itemList.currentIndex = Math.min(nextIndex, items.length - 1)
             itemList.positionViewAtIndex(itemList.currentIndex, ListView.Contain)
@@ -76,6 +85,7 @@ FocusScope {
 
     function handleKey(event) {
         pendingRestoreIndex = -1
+        pendingEpisodeId = ""
         if (event.key === Qt.Key_Up) {
             if (itemList.count > 0)
                 itemList.currentIndex = (itemList.currentIndex - 1 + itemList.count) % itemList.count
@@ -199,6 +209,7 @@ FocusScope {
         errorMessage = ""
 
         applyFilter(pendingRestoreIndex >= 0 ? pendingRestoreIndex : itemList.currentIndex)
+        if (finished) pendingEpisodeId = ""
         if (finished || pendingRestoreIndex < items.length)
             pendingRestoreIndex = -1
     }
@@ -209,8 +220,12 @@ FocusScope {
             itemListRoot.appendLoadedItems(loadedItems, reset, finished)
         }
         function onWatchHistoryChanged() {
-            if (itemListRoot.pendingRestoreIndex < 0)
+            if (itemListRoot.pendingRestoreIndex < 0) {
                 itemListRoot.pendingRestoreIndex = itemList.currentIndex
+                var selected = itemListRoot.items[itemList.currentIndex]
+                if (itemListRoot.itemType === "Episode" && !itemListRoot.pendingEpisodeId && selected)
+                    itemListRoot.pendingEpisodeId = selected.id || ""
+            }
             itemListRoot.loadItems()
         }
         function onErrorOccurred(message) {

@@ -12,6 +12,15 @@ if [[ ! -d "$app/Contents" ]]; then
     exit 1
 fi
 
+target="${OWL_MACOS_TARGET:-}"
+if [[ -n "$target" ]]; then
+    autoload -Uz is-at-least
+    if [[ "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" != "$target" ]]; then
+        echo "LSMinimumSystemVersion must be $target" >&2
+        exit 1
+    fi
+fi
+
 /usr/bin/python3 "${0:A:h}/macos_normalize_framework_links.py" "$app" --check
 
 if [[ -x "$app/Contents/Resources/bin/mpv" ]]; then
@@ -51,6 +60,18 @@ mach_o_count=0
 while IFS= read -r binary; do
     file -b "$binary" | grep -q 'Mach-O' || continue
     (( ++mach_o_count ))
+
+    # CMake's deployment target does not affect prebuilt helpers or libraries.
+    if [[ -n "$target" ]]; then
+        minimum="$(otool -arch arm64 -l "$binary" | awk '
+            $1 == "cmd" { legacy = $2 == "LC_VERSION_MIN_MACOSX" }
+            $1 == "minos" || (legacy && $1 == "version") { print $2 }
+        ')"
+        if [[ -z "$minimum" ]] || ! is-at-least "$minimum" "$target"; then
+            echo "$binary requires macOS ${minimum:-unknown} for arm64 (target $target)" >&2
+            (( ++errors ))
+        fi
+    fi
 
     typeset -A install_ids
     install_ids=()

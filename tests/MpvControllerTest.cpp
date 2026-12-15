@@ -34,6 +34,8 @@ private slots:
     void repeatModesUseNarrowMpvArguments();
     void muteAudioUsesNoAudioArgument();
     void trackSelectionPreservesLaunchMute();
+    void finalTimingBelongsToLastFile_data();
+    void finalTimingBelongsToLastFile();
     void rendersAndClearsTrackOverlay();
     void audioOnlyUsesIsolatedBoundedPlayers();
     void videoWindowPolicy_data();
@@ -317,6 +319,57 @@ void MpvControllerTest::muteAudioUsesNoAudioArgument()
             && QString::fromUtf8(marker.readAll()).split('\n', Qt::SkipEmptyParts)
                    .contains(QStringLiteral("--no-audio"));
     }(), 3000);
+}
+
+void MpvControllerTest::finalTimingBelongsToLastFile_data()
+{
+    QTest::addColumn<bool>("advance");
+    QTest::newRow("same file shutdown") << false;
+    QTest::newRow("next file has no samples") << true;
+}
+
+void MpvControllerTest::finalTimingBelongsToLastFile()
+{
+    QFETCH(bool, advance);
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(QDir().mkpath(root.filePath("bin")));
+    const QByteArray script = R"PY(#!/usr/bin/python3
+import json, socket, sys
+server = socket.socket(socket.AF_UNIX)
+server.bind(next(a.split('=', 1)[1] for a in sys.argv if a.startswith('--input-ipc-server=')))
+server.listen(1)
+server.settimeout(5)
+client, _ = server.accept()
+client.settimeout(5)
+def send(**event):
+    client.sendall(json.dumps(event).encode() + b'\n')
+def sample(name, data):
+    send(event='property-change', name=name, data=data)
+sample('playlist-pos', 0)
+sample('time-pos', 9.5)
+sample('duration', 10)
+if sys.argv[1] == 'advance':
+    send(event='end-file', reason='eof')
+    send(event='start-file')
+sample('time-pos', None)
+sample('duration', None)
+sample('playlist-pos', 1)
+# Wait until the controller has consumed the final property change.
+for line in client.makefile('rb'):
+    if json.loads(line)['command'][0] == 'quit':
+        break
+)PY";
+    QVERIFY(writeExecutable(root.filePath("bin/mpv"), script));
+    MpvController controller(root.path(), nullptr, nullptr, true);
+    QSignalSpy ended(&controller, &MpvController::playbackEnded);
+    controller.loadAndPlayWithOptions(advance ? "advance" : "same");
+    QTRY_COMPARE_WITH_TIMEOUT(controller.playlistPos(), 1, 4000);
+    controller.stop();
+    QTRY_COMPARE_WITH_TIMEOUT(ended.count(), 1, 4000);
+    QCOMPARE(ended.first().at(0).toInt(), advance ? 0 : 9500);
+    QCOMPARE(ended.first().at(1).toInt(), advance ? 0 : 10000);
+    QCOMPARE(ended.first().at(2).toString(), QStringLiteral("stopped"));
 }
 
 void MpvControllerTest::trackSelectionPreservesLaunchMute()
