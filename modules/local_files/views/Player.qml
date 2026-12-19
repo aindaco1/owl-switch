@@ -3,6 +3,7 @@ import Components
 
 FocusScope {
     id: playerRoot
+    readonly property bool acceptsDirectPause: mainItemLoaded && !hasSoundtrack && !overlayVisible
 
     property var navParams: ({})
 

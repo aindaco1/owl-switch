@@ -26,6 +26,35 @@
 #include "modules/nature/NatureBackend.h"
 #include "modules/nature/NatureSoundtrack.h"
 #include "player/MpvController.h"
+
+#ifdef OWL_SIRI_PREVIEW
+#include "../siri/Host.h"
+#include <QPointer>
+#include <QThread>
+
+static QPointer<QObject> playbackRoot;
+static QPointer<MpvController> playbackController;
+
+extern "C" int32_t dw_siri_replay() {
+    return QThread::isMainThread() && playbackRoot && playbackController
+        && playbackController->requestDirectReplay(playbackRoot->property("directPlaybackReady").toBool());
+}
+
+extern "C" int32_t dw_siri_promote_song() {
+    if (!QThread::isMainThread() || !playbackRoot || !playbackController || !playbackController->running())
+        return 0;
+    QVariant moved;
+    return QMetaObject::invokeMethod(playbackRoot.data(), "promoteLastSong", Qt::DirectConnection,
+        Q_RETURN_ARG(QVariant, moved)) && moved.toBool();
+}
+
+extern "C" int32_t dw_siri_playback(int32_t paused) {
+    if (!QThread::isMainThread() || !playbackRoot || !playbackController)
+        return 0;
+    return playbackController->requestDirectPause(
+        paused, playbackRoot->property("directPlaybackReady").toBool());
+}
+#endif
 #include "input/IdleTracker.h"
 #include "input/InputManager.h"
 #include "update/UpdateManager.h"
@@ -270,5 +299,9 @@ int main(int argc, char *argv[]) {
     }
 #endif
 
+#ifdef OWL_SIRI_PREVIEW
+    playbackRoot = engine.rootObjects().first();
+    playbackController = &mpvController;
+#endif
     return app.exec();
 }

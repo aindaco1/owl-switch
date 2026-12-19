@@ -3,6 +3,8 @@ import Components
 
 FocusScope {
     id: playerRoot
+    readonly property bool acceptsDirectPause: playbackStarted && mainItemLoaded && !stopping && !overlayVisible
+        && !hasSoundtrack && soundtrackPaths.length === 0
 
     property var navParams: ({})
     property string playlistPath: navParams.playlistPath || ""

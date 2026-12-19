@@ -18,6 +18,13 @@ Window {
     property bool mediaOutputOpaque: true
     property bool mediaOutputAcceptsFocus: false
     property alias mediaOutputLayer: mediaOutputLayerItem
+    readonly property bool directPlaybackReady: !updatePromptVisible && moduleLoader.status === Loader.Ready
+        && !!moduleLoader.item && moduleLoader.item.acceptsDirectPause === true
+    function promoteLastSong() {
+        return !updatePromptVisible && moduleLoader.status === Loader.Ready && !!moduleLoader.item
+            && typeof moduleLoader.item.promoteLastSong === "function"
+            && moduleLoader.item.promoteLastSong() === true
+    }
     property bool updatePromptVisible: false
     property string updatePromptVersion: ""
 

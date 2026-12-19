@@ -74,6 +74,34 @@ You can also double-click `build/OwlSwitch.app` in Finder, or run the executable
 APP_ROOT=$(pwd) ./build/OwlSwitch.app/Contents/MacOS/OwlSwitch
 ```
 
+### Siri development preview
+
+Set `PLATFORM` to a local Dust Wave Platform checkout with the Mac intent
+tools. On Apple silicon with Xcode 27.3, run `./scripts/build-siri-preview.sh`.
+This makes a separate, unsigned Debug bundle and checks the installed
+metadata, weak imports and macOS 26 minimum. Use dependencies built for
+Tahoe as described below. If a library requires a newer OS, replace it
+with a verified compatible build and rerun the full bundle and helper
+checks. Keep the original deployment target and the release checks intact.
+
+“Replay the last ten seconds in OwlSwitch” uses a relative seek in the
+active Local item without changing pause state. “Move the last karaoke song
+up next in OwlSwitch” uses the persistent queue and the same player move
+signal as a manual edit. It requires at least two upcoming songs, a matching
+loaded entry, a synchronized queue and no transition or manual move in
+progress. Check both the queue and actual playback order with disposable
+media. Run `node --test siri/Queue.test.mjs` for the queue guards.
+
+For live testing follow Platform's `tools/macos-development/README.md`.
+Use Apple Development with a matching profile, preserving the helper
+entitlements and the Sparkle signing order. Use a dedicated test account
+with synthetic media. A separate bundle identifier alone does not isolate
+the player's data. Verify repeated pause and resume on one loaded Local
+item and a Local queue. Confirm actual playback state. A socket write only
+means the controller accepted the request. A separate soundtrack, resume
+prompt, missing session or another module must reject the request without
+changing later playback. Standard builds omit both actions.
+
 ### Configuration
 
 See [Config Storage](ARCHITECTURE.md#config-storage) for the data directory,

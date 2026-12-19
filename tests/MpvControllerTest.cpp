@@ -36,6 +36,7 @@ private slots:
     void trackSelectionPreservesLaunchMute();
     void finalTimingBelongsToLastFile_data();
     void finalTimingBelongsToLastFile();
+    void directPauseOnlyWritesToLoadedPlayer();
     void rendersAndClearsTrackOverlay();
     void audioOnlyUsesIsolatedBoundedPlayers();
     void videoWindowPolicy_data();
@@ -478,7 +479,7 @@ void MpvControllerTest::trackSelectionPreservesLaunchMute()
     QTRY_VERIFY_WITH_TIMEOUT(markerContainsMutedSelection(), 5000);
 }
 
-void MpvControllerTest::rendersAndClearsTrackOverlay()
+static void exerciseLoadedVideo(void (*verify)(MpvController &, const QString &))
 {
     QTemporaryDir root;
     QVERIFY(root.isValid());
@@ -533,7 +534,44 @@ void MpvControllerTest::rendersAndClearsTrackOverlay()
     controller.loadAndPlayWithOptions(QStringLiteral("/tmp/video.mp4"));
     QTRY_COMPARE_WITH_TIMEOUT(loadedSpy.count(), 1, 5000);
     QCOMPARE(controller.currentPath(), QStringLiteral("/tmp/video.mp4"));
+    verify(controller, markerPath);
+}
 
+void MpvControllerTest::directPauseOnlyWritesToLoadedPlayer()
+{
+    exerciseLoadedVideo([](MpvController &controller, const QString &markerPath) {
+        QVERIFY(!controller.requestDirectReplay(false));
+        QVERIFY(controller.requestDirectReplay(true));
+        QVERIFY(!controller.requestDirectPause(1, false));
+        QVERIFY(!controller.requestDirectPause(-1, true));
+        for (int action : {1, 1, 0})
+            QVERIFY(controller.requestDirectPause(action, true));
+        const auto pauses = [&markerPath] {
+            QList<QJsonArray> commands;
+            QFile marker(markerPath);
+            if (marker.open(QIODevice::ReadOnly | QIODevice::Text)) {
+                while (!marker.atEnd()) {
+                    const auto command = QJsonDocument::fromJson(marker.readLine())
+                                             .object().value("command").toArray();
+                    if (command.size() > 1 && (command.at(1) == "pause" || command.at(0) == "seek"))
+                        commands.append(command);
+                }
+            }
+            return commands;
+        };
+        const QJsonArray pause{"set_property", "pause", true};
+        const QJsonArray resume{"set_property", "pause", false};
+        const QJsonArray replay{"seek", -10, "relative+exact"};
+        const QList<QJsonArray> expected{replay, pause, pause, resume};
+        QTRY_COMPARE_WITH_TIMEOUT(pauses(), expected, 2000);
+        controller.stopImmediately();
+        QVERIFY(!controller.requestDirectPause(0, true));
+        QVERIFY(!controller.requestDirectReplay(true));
+    });
+}
+
+static void verifyTrackOverlay(MpvController &controller, const QString &markerPath)
+{
     controller.showTrackOverlay(
         {{QStringLiteral("displayTitle"), QStringLiteral("Ar{t}\\ist - So}ng")},
          {QStringLiteral("fallbackArtist"), QStringLiteral("KARAOKE")}},
@@ -585,6 +623,11 @@ void MpvControllerTest::rendersAndClearsTrackOverlay()
     QTRY_COMPARE_WITH_TIMEOUT(
         overlayCommands().last().value(QStringLiteral("format")).toString(),
         QStringLiteral("none"), 1000);
+}
+
+void MpvControllerTest::rendersAndClearsTrackOverlay()
+{
+    exerciseLoadedVideo(verifyTrackOverlay);
 }
 
 QTEST_GUILESS_MAIN(MpvControllerTest)

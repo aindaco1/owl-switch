@@ -90,6 +90,27 @@ FocusScope {
         return "NOW PLAYING: " + title + timing
     }
 
+    function promoteLastSong() {
+        if (leaving || playbackErrorVisible || pendingEndedEntryId !== "" || transitionTargetEntryId !== "" ||
+                usingTransitionOutput || browser.moveMode || currentEntryId === "" || loadedEntryId !== currentEntryId)
+            return false
+        var next = currentQueueIndex + 1
+        var last = queue.length - 1
+        if (next < 1 || last <= next || queue[currentQueueIndex].entryId !== currentEntryId)
+            return false
+        var persisted = karaokeBackend.getQueue()
+        if (queue.length !== persisted.length)
+            return false
+        for (var i = 0; i < queue.length; ++i) {
+            if (queue[i].entryId !== persisted[i].entryId)
+                return false
+        }
+        if (!karaokeBackend.moveQueueEntry(last, next))
+            return false
+        browser.queueEntryMoved(last, next)
+        return true
+    }
+
     function syncQueue(items) {
         queue = (items || []).slice()
         currentQueueIndex = indexOfEntry(currentEntryId)

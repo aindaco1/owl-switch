@@ -272,6 +272,11 @@ if(BUILD_TESTING)
     target_link_libraries(track_preview_policy_tests PRIVATE Qt6::Core Qt6::Qml Qt6::Test)
     add_test(NAME track_preview_policy COMMAND track_preview_policy_tests)
 
+    add_executable(playback_request_tests tests/PlaybackRequestTest.cpp)
+    target_include_directories(playback_request_tests PRIVATE src)
+    target_link_libraries(playback_request_tests PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME playback_request COMMAND playback_request_tests)
+
     add_executable(mpv_controller_tests
         tests/MpvControllerTest.cpp
         src/player/MpvController.cpp
@@ -280,6 +285,7 @@ if(BUILD_TESTING)
         src/AppCore.cpp
     )
     target_include_directories(mpv_controller_tests PRIVATE src)
+    target_compile_definitions(mpv_controller_tests PRIVATE OWL_SIRI_PREVIEW)
     target_link_libraries(mpv_controller_tests PRIVATE
         Qt6::Core Qt6::Gui Qt6::Qml Qt6::Network Qt6::Test
     )
@@ -492,6 +498,25 @@ add_custom_command(TARGET owlswitch POST_BUILD
     COMMENT "Adding legacy executable alias for updater compatibility"
 )
 
+# Only the isolated Debug build links the optional App Intents object.
+if(OWL_SIRI_STAGE)
+    if(NOT CMAKE_OSX_ARCHITECTURES STREQUAL "arm64" OR NOT CMAKE_BUILD_TYPE STREQUAL "Debug"
+       OR NOT DEFINED ENV{CI} OR NOT CMAKE_OSX_DEPLOYMENT_TARGET STREQUAL "26.0")
+        message(FATAL_ERROR "Use the isolated arm64 macOS 26 Debug preview build")
+    endif()
+    if(NOT EXISTS "${OWL_SIRI_STAGE}/Intents.o" OR NOT EXISTS "${OWL_SIRI_STAGE}/Metadata.appintents/extract.actionsdata")
+        message(FATAL_ERROR "Missing Siri preview object or metadata")
+    endif()
+    execute_process(COMMAND xcrun --find swiftc OUTPUT_VARIABLE swiftc OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    get_filename_component(swift_bin "${swiftc}" DIRECTORY)
+    target_compile_definitions(owlswitch PRIVATE OWL_SIRI_PREVIEW)
+    target_link_directories(owlswitch PRIVATE "${swift_bin}/../lib/swift/macosx" /usr/lib/swift)
+    target_sources(owlswitch PRIVATE "${OWL_SIRI_STAGE}/Intents.o")
+    add_custom_command(TARGET owlswitch POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${OWL_SIRI_STAGE}/Metadata.appintents"
+            "$<TARGET_BUNDLE_CONTENT_DIR:owlswitch>/Resources/Metadata.appintents")
+endif()
+
 # ── Dev bundle symlink (macOS only, non-CI) ───────────────────────────────────
 # Makes double-clicking the app bundle work during development by symlinking
 # Contents/Resources → repo root so resolveAppRoot() finds the QML files.
@@ -537,6 +562,11 @@ install(CODE "
 
 # Use a hardcoded relative path — $<TARGET_BUNDLE_CONTENT_DIR> resolves to
 # the build tree, not the install prefix, inside install() rules.
+if(OWL_SIRI_STAGE)
+    install(DIRECTORY "${OWL_SIRI_STAGE}/Metadata.appintents"
+        DESTINATION "${APP_DISPLAY_NAME}.app/Contents/Resources" COMPONENT Runtime)
+endif()
+
 install(FILES "${CMAKE_SOURCE_DIR}/Main.qml"
     DESTINATION "${APP_DISPLAY_NAME}.app/Contents/Resources"
     COMPONENT Runtime)

@@ -66,6 +66,10 @@ public:
     void setPaused(bool paused);
     void setVolume(double volume);
     bool running() const;
+#ifdef OWL_SIRI_PREVIEW
+    bool requestDirectPause(int action, bool soleOwner);
+    bool requestDirectReplay(bool soleOwner);
+#endif
     Q_INVOKABLE void seekTo(int positionMs);
     Q_INVOKABLE void sendKey(const QString &key);
     Q_INVOKABLE void setVideoFilters(const QString &filters);
@@ -120,7 +124,7 @@ private slots:
 
 private:
     void resetFileState();
-    void sendCommand(const QJsonArray &args);
+    bool sendCommand(const QJsonArray &args);
     void sendNamedCommand(const QJsonObject &command);
     void sendPlaylistCommand(const QJsonArray &args);
     void doHeadlessRestore(int pos, int dur);

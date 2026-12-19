@@ -1,4 +1,7 @@
 #include "MpvController.h"
+#ifdef OWL_SIRI_PREVIEW
+#include "PlaybackRequest.h"
+#endif
 #include "AppCore.h"
 #include "tools/HelperResolver.h"
 #include "tools/YouTubePolicy.h"
@@ -695,6 +698,20 @@ void MpvController::stopImmediately() {
     QFile::remove(m_socketPath);
 }
 
+#ifdef OWL_SIRI_PREVIEW
+bool MpvController::requestDirectReplay(bool soleOwner) {
+    return soleOwner && running() && !m_currentPath.isEmpty()
+        && m_ipc->state() == QLocalSocket::ConnectedState
+        && sendCommand({"seek", -10, "relative+exact"});
+}
+
+bool MpvController::requestDirectPause(int action, bool soleOwner) {
+    return requestPlaybackPause(action, soleOwner, running() && !m_currentPath.isEmpty(),
+        m_ipc->state() == QLocalSocket::ConnectedState,
+        [this](bool paused) { return sendCommand({"set_property", "pause", paused}); });
+}
+#endif
+
 void MpvController::setPaused(bool paused) {
     sendPlaylistCommand({"set_property", "pause", paused});
 }
@@ -1069,11 +1086,12 @@ void MpvController::doHeadlessRestore(int pos, int dur) {
     m_headlessMode = false;
 }
 
-void MpvController::sendCommand(const QJsonArray &args) {
-    if (m_ipc->state() != QLocalSocket::ConnectedState) return;
+bool MpvController::sendCommand(const QJsonArray &args) {
+    if (m_ipc->state() != QLocalSocket::ConnectedState) return false;
     QJsonObject cmd;
     cmd["command"] = args;
-    m_ipc->write(QJsonDocument(cmd).toJson(QJsonDocument::Compact) + "\n");
+    const QByteArray message = QJsonDocument(cmd).toJson(QJsonDocument::Compact) + "\n";
+    return m_ipc->write(message) == message.size();
 }
 
 void MpvController::sendNamedCommand(const QJsonObject &command) {
